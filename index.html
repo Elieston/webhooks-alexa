@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Webhooks Alexa</title>
+    <style>
+        * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body { background-color: #121212; color: #e0e0e0; margin: 0; padding: 16px; max-width: 520px; margin: auto; }
+        h2 { color: #00ca9d; margin-top: 0; font-size: 20px; display: flex; justify-content: space-between; align-items: center; }
+        .card-form { background: #1e1e1e; padding: 16px; border-radius: 10px; border: 1px solid #333; margin-bottom: 20px; }
+        label { display: block; font-size: 12px; color: #aaa; margin-bottom: 4px; margin-top: 12px; }
+        label:first-child { margin-top: 0; }
+        input { width: 100%; padding: 11px 12px; border-radius: 6px; border: 1px solid #444; background: #2a2a2a; color: #fff; font-size: 15px; }
+        input:focus { outline: none; border-color: #00ca9d; }
+        .btn-save { width: 100%; padding: 12px; margin-top: 16px; border: none; border-radius: 6px; background: #00ca9d; color: #000; font-weight: bold; font-size: 15px; cursor: pointer; }
+        .btn-save:disabled { background: #555; color: #999; }
+        .search-box { margin-bottom: 12px; background: #1e1e1e; border-color: #00ca9d55; }
+        .webhook-item { background: #1e1e1e; padding: 12px; border-radius: 8px; margin-bottom: 10px; border-left: 4px solid #00ca9d; position: relative; }
+        .webhook-title { font-weight: bold; font-size: 16px; color: #fff; margin-bottom: 4px; padding-right: 85px; }
+        .webhook-detail { font-size: 12px; color: #aaa; word-break: break-all; margin: 2px 0; }
+        .actions { position: absolute; top: 12px; right: 10px; display: flex; gap: 6px; }
+        .btn-small { padding: 6px 9px; border: none; border-radius: 4px; font-size: 12px; font-weight: bold; cursor: pointer; }
+        .btn-edit { background: #3a86ff; color: #fff; }
+        .btn-del { background: #ff4d4d; color: #fff; }
+        #status { font-size: 13px; padding: 10px; border-radius: 6px; margin-bottom: 14px; display: none; text-align: center; }
+        .status-ok { background: #00ca9d22; color: #00ca9d; border: 1px solid #00ca9d; }
+        .status-err { background: #ff4d4d22; color: #ff6b6b; border: 1px solid #ff4d4d; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+    <h2>
+        <span>Webhooks Alexa</span>
+        <div>
+            <button onclick="carregarWebhooks()" class="btn-small" style="background:#333;color:#fff;">Atualizar</button>
+            <button onclick="trocarChave()" class="btn-small" style="background:#333;color:#aaa;">Chave</button>
+        </div>
+    </h2>
+
+    <div id="status"></div>
+
+    <!-- Tela de Configuração da Chave (salva só no seu aparelho) -->
+    <div id="telaChave" class="card-form hidden">
+        <label for="inputKey">Cole sua X-Master-Key do JSONBin</label>
+        <input type="password" id="inputKey" placeholder="$2a$10$...">
+        <button class="btn-save" onclick="salvarChave()">Conectar Conta</button>
+    </div>
+
+    <!-- Tela Principal -->
+    <div id="telaPrincipal" class="hidden">
+        <div class="card-form">
+            <label for="nome">Nome do Comando (como falar na Alexa)</label>
+            <input type="text" id="nome" placeholder="Ex: ligar exaustor">
+
+            <label for="url">Link do Webhook (MacroDroid)</label>
+            <input type="url" id="url" placeholder="https://macrodroid.com...">
+
+            <label for="variaveis">Variáveis (Opcional)</label>
+            <input type="text" id="variaveis" placeholder="Ex: temp=250&modo=petg">
+
+            <button id="btnSalvar" class="btn-save" onclick="salvarWebhook()">Salvar Webhook</button>
+        </div>
+
+        <input type="text" id="busca" class="search-box" placeholder="Buscar webhook por nome..." oninput="filtrarLista()">
+        <div id="lista">Carregando lista...</div>
+    </div>
+
+    <script>
+        const BIN_ID = "6b2fd70d27a63f3294db4857";
+        const BASE_URL = "https://jsonbin.io" + BIN_ID;
+        let MASTER_KEY = localStorage.getItem("jsonbin_master_key") || "";
+        let webhooks = [];
+
+        function iniciar() {
+            if (!MASTER_KEY) {
+                document.getElementById("telaChave").classList.remove("hidden");
+                document.getElementById("telaPrincipal").classList.add("hidden");
+            } else {
+                document.getElementById("telaChave").classList.add("hidden");
+                document.getElementById("telaPrincipal").classList.remove("hidden");
+                carregarWebhooks();
+            }
+        }
+
+        function salvarChave() {
+            const key = document.getElementById("inputKey").value.trim();
+            if (!key) return alert("Cole a X-Master-Key!");
+            localStorage.setItem("jsonbin_master_key", key);
+            MASTER_KEY = key;
+            iniciar();
+        }
+
+        function trocarChave() {
+            localStorage.removeItem("jsonbin_master_key");
+            MASTER_KEY = "";
+            iniciar();
+        }
+
+        function mostrarStatus(msg, erro = false) {
+            const el = document.getElementById("status");
+            el.textContent = msg;
+            el.className = erro ? "status-err" : "status-ok";
+            el.style.display = "block";
+            setTimeout(() => { el.style.display = "none"; }, 4000);
+        }
+
+        async function carregarWebhooks() {
+            const listaEl = document.getElementById("lista");
+            listaEl.innerHTML = '<div style="color:#888; text-align:center;">Sincronizando...</div>';
+            try {
+                const res = await fetch(BASE_URL + "/latest", {
+                    method: "GET",
+                    headers: { "X-Master-Key": MASTER_KEY }
+                });
+                if (!res.ok) throw new Error("HTTP " + res.status + " (verifique sua chave)");
+                const data = await res.json();
+                webhooks = (data.record && Array.isArray(data.record.webhooks)) ? data.record.webhooks : [];
+                renderizar(webhooks);
+            } catch (err) {
+                listaEl.innerHTML = '<div style="color:#ff6b6b;">Erro ao carregar: ' + err.message + '</div>';
+            }
+        }
+
+        async function sincronizarNuvem() {
+            const btn = document.getElementById("btnSalvar");
+            btn.disabled = true;
+            btn.textContent = "Salvando...";
+            try {
+                const res = await fetch(BASE_URL, {
+                    method: "PUT",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "X-Master-Key": MASTER_KEY
+                    },
+                    body: JSON.stringify({ webhooks: webhooks })
+                });
+                if (!res.ok) throw new Error("HTTP " + res.status);
+                mostrarStatus("Sincronizado com a Alexa com sucesso!");
+                renderizar(webhooks);
+            } catch (err) {
+                mostrarStatus("Erro ao salvar: " + err.message, true);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = "Salvar Webhook";
+            }
+        }
+
+        function salvarWebhook() {
+            const nome = document.getElementById("nome").value.trim().toLowerCase();
+            const url = document.getElementById("url").value.trim();
+            const variaveis = document.getElementById("variaveis").value.trim();
+
+            if (!nome || !url) {
+                mostrarStatus("Preencha o Nome e a URL!", true);
+                return;
+            }
+
+            webhooks = webhooks.filter(item => item.nome !== nome);
+            webhooks.push({ nome, url, variaveis });
+
+            document.getElementById("nome").value = "";
+            document.getElementById("url").value = "";
+            document.getElementById("variaveis").value = "";
+
+            sincronizarNuvem();
+        }
+
+        function editarWebhook(nome) {
+            const item = webhooks.find(w => w.nome === nome);
+            if (!item) return;
+            document.getElementById("nome").value = item.nome;
+            document.getElementById("url").value = item.url;
+            document.getElementById("variaveis").value = item.variaveis || "";
+            window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+
+        function excluirWebhook(nome) {
+            webhooks = webhooks.filter(w => w.nome !== nome);
+            sincronizarNuvem();
+        }
+
+        function filtrarLista() {
+            const termo = document.getElementById("busca").value.trim().toLowerCase();
+            const filtrados = webhooks.filter(w => w.nome.includes(termo));
+            renderizar(filtrados);
+        }
+
+        function renderizar(lista) {
+            const listaEl = document.getElementById("lista");
+            if (lista.length === 0) {
+                listaEl.innerHTML = '<div style="color:#777; text-align:center; padding:20px;">Nenhum webhook cadastrado.</div>';
+                return;
+            }
+            listaEl.innerHTML = lista.map(item => `
+                <div class="webhook-item">
+                    <div class="webhook-title">${item.nome}</div>
+                    <div class="actions">
+                        <button class="btn-small btn-edit" onclick="editarWebhook('${item.nome.replace(/'/g, "\\'")}')">Editar</button>
+                        <button class="btn-small btn-del" onclick="excluirWebhook('${item.nome.replace(/'/g, "\\'")}')">X</button>
+                    </div>
+                    <div class="webhook-detail"><strong>URL:</strong> ${item.url}</div>
+                    <div class="webhook-detail"><strong>Vars:</strong> ${item.variaveis || "Nenhuma"}</div>
+                </div>
+            `).join("");
+        }
+
+        iniciar();
+    </script>
+</body>
+</html>
