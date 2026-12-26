@@ -41,7 +41,7 @@
 
     <div id="status"></div>
 
-    <!-- Tela de Configuração da Chave (salva só no seu aparelho) -->
+    <!-- Tela de Configuração da Chave -->
     <div id="telaChave" class="card-form hidden">
         <label for="inputKey">Cole sua X-Master-Key do JSONBin</label>
         <input type="password" id="inputKey" placeholder="$2a$10$...">
@@ -69,7 +69,7 @@
 
     <script>
         const BIN_ID = "6b2fd70d27a63f3294db4857";
-        const BASE_URL = "https://jsonbin.io" + BIN_ID;
+        const BASE_URL = ["https://", "api.jsonbin.io", "/v3/b/", BIN_ID].join("");
         let MASTER_KEY = localStorage.getItem("jsonbin_master_key") || "";
         let webhooks = [];
 
