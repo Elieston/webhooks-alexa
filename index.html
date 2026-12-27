@@ -79,12 +79,13 @@
 
     <script>
         // Autor: Elieston Junior
-        let BIN_ID = localStorage.getItem("jsonbin_bin_id") || "";
-        let MASTER_KEY = localStorage.getItem("jsonbin_master_key") || "";
+        let BIN_ID = (localStorage.getItem("jsonbin_bin_id") || "").trim();
+        let MASTER_KEY = (localStorage.getItem("jsonbin_master_key") || "").trim();
         let webhooks = [];
 
         function getBaseUrl() {
-            return ["https://", "api.jsonbin.io", "/v3/b/", BIN_ID].join("");
+            const limpo = BIN_ID.replace(/^https?:\/\/[^/]+\/v3\/b\//i, "").replace(/\/latest$/i, "").replace(/[^a-zA-Z0-9]/g, "");
+            return "https://api.jsonbin.io/v3/b/" + limpo;
         }
 
         function iniciar() {
@@ -101,7 +102,8 @@
         }
 
         function salvarCredenciais() {
-            const bin = document.getElementById("inputBinId").value.trim();
+            let bin = document.getElementById("inputBinId").value.trim();
+            bin = bin.replace(/^https?:\/\/[^/]+\/v3\/b\//i, "").replace(/\/latest$/i, "").replace(/[^a-zA-Z0-9]/g, "");
             const key = document.getElementById("inputKey").value.trim();
             if (!bin || !key) return alert("Preencha o BIN ID e a X-Master-Key!");
 
@@ -141,7 +143,7 @@
                 webhooks = (data.record && Array.isArray(data.record.webhooks)) ? data.record.webhooks : [];
                 renderizar(webhooks);
             } catch (err) {
-                listaEl.innerHTML = '<div style="color:#ff6b6b;">Erro ao carregar: ' + err.message + '</div>';
+                listaEl.innerHTML = '<div style="color:#ff6b6b;">Erro ao carregar: ' + err.message + ' (' + getBaseUrl() + ')</div>';
             }
         }
 
