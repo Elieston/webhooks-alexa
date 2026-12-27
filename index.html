@@ -1,9 +1,11 @@
 <!DOCTYPE html>
+<!-- Desenvolvido por: Elieston Junior -->
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Webhooks Alexa</title>
+    <meta name="author" content="Elieston Junior">
+    <title>Webhooks Alexa - Elieston Junior</title>
     <style>
         * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
         body { background-color: #121212; color: #e0e0e0; margin: 0; padding: 16px; max-width: 520px; margin: auto; }
@@ -17,16 +19,18 @@
         .btn-save:disabled { background: #555; color: #999; }
         .search-box { margin-bottom: 12px; background: #1e1e1e; border-color: #00ca9d55; }
         .webhook-item { background: #1e1e1e; padding: 12px; border-radius: 8px; margin-bottom: 10px; border-left: 4px solid #00ca9d; position: relative; }
-        .webhook-title { font-weight: bold; font-size: 16px; color: #fff; margin-bottom: 4px; padding-right: 85px; }
+        .webhook-title { font-weight: bold; font-size: 16px; color: #fff; margin-bottom: 6px; padding-right: 135px; }
         .webhook-detail { font-size: 12px; color: #aaa; word-break: break-all; margin: 2px 0; }
-        .actions { position: absolute; top: 12px; right: 10px; display: flex; gap: 6px; }
-        .btn-small { padding: 6px 9px; border: none; border-radius: 4px; font-size: 12px; font-weight: bold; cursor: pointer; }
+        .actions { position: absolute; top: 12px; right: 10px; display: flex; gap: 5px; }
+        .btn-small { padding: 6px 8px; border: none; border-radius: 4px; font-size: 12px; font-weight: bold; cursor: pointer; }
+        .btn-test { background: #00ca9d; color: #000; }
         .btn-edit { background: #3a86ff; color: #fff; }
         .btn-del { background: #ff4d4d; color: #fff; }
         #status { font-size: 13px; padding: 10px; border-radius: 6px; margin-bottom: 14px; display: none; text-align: center; }
         .status-ok { background: #00ca9d22; color: #00ca9d; border: 1px solid #00ca9d; }
         .status-err { background: #ff4d4d22; color: #ff6b6b; border: 1px solid #ff4d4d; }
         .hidden { display: none; }
+        .footer-credit { text-align: center; font-size: 11px; color: #666; margin-top: 24px; }
     </style>
 </head>
 <body>
@@ -35,17 +39,21 @@
         <span>Webhooks Alexa</span>
         <div>
             <button onclick="carregarWebhooks()" class="btn-small" style="background:#333;color:#fff;">Atualizar</button>
-            <button onclick="trocarChave()" class="btn-small" style="background:#333;color:#aaa;">Chave</button>
+            <button onclick="trocarCredenciais()" class="btn-small" style="background:#333;color:#aaa;">Config</button>
         </div>
     </h2>
 
     <div id="status"></div>
 
-    <!-- Tela de Configuração da Chave -->
-    <div id="telaChave" class="card-form hidden">
-        <label for="inputKey">Cole sua X-Master-Key do JSONBin</label>
+    <!-- Tela de Configuração Local -->
+    <div id="telaConfig" class="card-form hidden">
+        <label for="inputBinId">BIN ID do JSONBin</label>
+        <input type="text" id="inputBinId" placeholder="Ex: 676b8a9f...">
+
+        <label for="inputKey">X-Master-Key do JSONBin</label>
         <input type="password" id="inputKey" placeholder="$2a$10$...">
-        <button class="btn-save" onclick="salvarChave()">Conectar Conta</button>
+
+        <button class="btn-save" onclick="salvarCredenciais()">Conectar Conta</button>
     </div>
 
     <!-- Tela Principal -->
@@ -55,7 +63,7 @@
             <input type="text" id="nome" placeholder="Ex: ligar exaustor">
 
             <label for="url">Link do Webhook (MacroDroid)</label>
-            <input type="url" id="url" placeholder="https://macrodroid.com...">
+            <input type="url" id="url" placeholder="https://trigger.macrodroid.com/...">
 
             <label for="variaveis">Variáveis (Opcional)</label>
             <input type="text" id="variaveis" placeholder="Ex: temp=250&modo=petg">
@@ -67,33 +75,47 @@
         <div id="lista">Carregando lista...</div>
     </div>
 
+    <div class="footer-credit">Desenvolvido por Elieston Junior</div>
+
     <script>
-        const BIN_ID = "6b2fd70d27a63f3294db4857";
-        const BASE_URL = ["https://", "api.jsonbin.io", "/v3/b/", BIN_ID].join("");
-        let MASTER_KEY = localStorage.getItem("jsonbin_master_key") || "";
+        // Autor: Elieston Junior
+        let BIN_ID = (localStorage.getItem("jsonbin_bin_id") || "").replace(/[^a-zA-Z0-9]/g, "");
+        let MASTER_KEY = (localStorage.getItem("jsonbin_master_key") || "").replace(/[\s\r\n]+/g, "");
         let webhooks = [];
 
+        function getBaseUrl() {
+            return "https://api.jsonbin.io/v3/b/" + BIN_ID;
+        }
+
         function iniciar() {
-            if (!MASTER_KEY) {
-                document.getElementById("telaChave").classList.remove("hidden");
+            if (!BIN_ID || !MASTER_KEY) {
+                document.getElementById("inputBinId").value = BIN_ID;
+                document.getElementById("inputKey").value = MASTER_KEY;
+                document.getElementById("telaConfig").classList.remove("hidden");
                 document.getElementById("telaPrincipal").classList.add("hidden");
             } else {
-                document.getElementById("telaChave").classList.add("hidden");
+                document.getElementById("telaConfig").classList.add("hidden");
                 document.getElementById("telaPrincipal").classList.remove("hidden");
                 carregarWebhooks();
             }
         }
 
-        function salvarChave() {
-            const key = document.getElementById("inputKey").value.trim();
-            if (!key) return alert("Cole a X-Master-Key!");
+        function salvarCredenciais() {
+            const bin = document.getElementById("inputBinId").value.replace(/^https?:\/\/[^/]+\/v3\/b\//i, "").replace(/\/latest$/i, "").replace(/[^a-zA-Z0-9]/g, "");
+            const key = document.getElementById("inputKey").value.replace(/[\s\r\n]+/g, "");
+            if (!bin || !key) return alert("Preencha o BIN ID e a X-Master-Key!");
+
+            localStorage.setItem("jsonbin_bin_id", bin);
             localStorage.setItem("jsonbin_master_key", key);
+            BIN_ID = bin;
             MASTER_KEY = key;
             iniciar();
         }
 
-        function trocarChave() {
+        function trocarCredenciais() {
+            localStorage.removeItem("jsonbin_bin_id");
             localStorage.removeItem("jsonbin_master_key");
+            BIN_ID = "";
             MASTER_KEY = "";
             iniciar();
         }
@@ -110,11 +132,12 @@
             const listaEl = document.getElementById("lista");
             listaEl.innerHTML = '<div style="color:#888; text-align:center;">Sincronizando...</div>';
             try {
-                const res = await fetch(BASE_URL + "/latest", {
+                const res = await fetch(getBaseUrl() + "/latest", {
                     method: "GET",
+                    cache: "no-store",
                     headers: { "X-Master-Key": MASTER_KEY }
                 });
-                if (!res.ok) throw new Error("HTTP " + res.status + " (verifique sua chave)");
+                if (!res.ok) throw new Error("HTTP " + res.status);
                 const data = await res.json();
                 webhooks = (data.record && Array.isArray(data.record.webhooks)) ? data.record.webhooks : [];
                 renderizar(webhooks);
@@ -128,8 +151,9 @@
             btn.disabled = true;
             btn.textContent = "Salvando...";
             try {
-                const res = await fetch(BASE_URL, {
+                const res = await fetch(getBaseUrl(), {
                     method: "PUT",
+                    cache: "no-store",
                     headers: {
                         "Content-Type": "application/json",
                         "X-Master-Key": MASTER_KEY
@@ -167,6 +191,25 @@
             sincronizarNuvem();
         }
 
+        async function testarWebhook(nome) {
+            const item = webhooks.find(w => w.nome === nome);
+            if (!item) return;
+
+            let urlFinal = item.url;
+            if (item.variaveis) {
+                const sep = urlFinal.includes("?") ? "&" : "?";
+                urlFinal = `${urlFinal}${sep}${item.variaveis}`;
+            }
+
+            mostrarStatus(`Disparando "${item.nome}"...`);
+            try {
+                await fetch(urlFinal, { method: "GET", mode: "no-cors" });
+                mostrarStatus(`Comando "${item.nome}" enviado ao MacroDroid!`);
+            } catch (err) {
+                mostrarStatus(`Falha ao testar "${item.nome}": ${err.message}`, true);
+            }
+        }
+
         function editarWebhook(nome) {
             const item = webhooks.find(w => w.nome === nome);
             if (!item) return;
@@ -193,17 +236,21 @@
                 listaEl.innerHTML = '<div style="color:#777; text-align:center; padding:20px;">Nenhum webhook cadastrado.</div>';
                 return;
             }
-            listaEl.innerHTML = lista.map(item => `
-                <div class="webhook-item">
-                    <div class="webhook-title">${item.nome}</div>
-                    <div class="actions">
-                        <button class="btn-small btn-edit" onclick="editarWebhook('${item.nome.replace(/'/g, "\\'")}')">Editar</button>
-                        <button class="btn-small btn-del" onclick="excluirWebhook('${item.nome.replace(/'/g, "\\'")}')">X</button>
+            listaEl.innerHTML = lista.map(item => {
+                const nomeEscapado = item.nome.replace(/'/g, "\\'");
+                return `
+                    <div class="webhook-item">
+                        <div class="webhook-title">${item.nome}</div>
+                        <div class="actions">
+                            <button class="btn-small btn-test" onclick="testarWebhook('${nomeEscapado}')">Testar</button>
+                            <button class="btn-small btn-edit" onclick="editarWebhook('${nomeEscapado}')">Editar</button>
+                            <button class="btn-small btn-del" onclick="excluirWebhook('${nomeEscapado}')">X</button>
+                        </div>
+                        <div class="webhook-detail"><strong>URL:</strong> ${item.url}</div>
+                        <div class="webhook-detail"><strong>Vars:</strong> ${item.variaveis || "Nenhuma"}</div>
                     </div>
-                    <div class="webhook-detail"><strong>URL:</strong> ${item.url}</div>
-                    <div class="webhook-detail"><strong>Vars:</strong> ${item.variaveis || "Nenhuma"}</div>
-                </div>
-            `).join("");
+                `;
+            }).join("");
         }
 
         iniciar();
