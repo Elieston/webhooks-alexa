@@ -2,7 +2,7 @@
 
 > **Desenvolvido por:** Elieston Junior
 
-Sistema gratuito e sem limites mensais para disparar macros do **MacroDroid**, ou qualquer webhook através de comandos de voz na **Amazon Alexa**, substituindo serviços pagos como o Voice Monkey. Inclui painel web responsivo para gerenciar comandos, URLs e variáveis diretamente pelo celular.
+Sistema gratuito e sem limites mensais para disparar macros do **MacroDroid** através de comandos de voz na **Amazon Alexa**, substituindo serviços pagos como o Voice Monkey. Inclui painel web responsivo para gerenciar comandos, URLs e variáveis diretamente pelo celular.
 
 ---
 
@@ -27,7 +27,7 @@ Sistema gratuito e sem limites mensais para disparar macros do **MacroDroid**, o
      "webhooks": []
    }
    ```
-3. Copie o **BIN ID** e a sua **X-Master-Key** (em *API Keys*).
+3. Copie o **BIN ID** (código alfanumérico de 24 caracteres na barra de endereço) e a sua **X-Master-Key** (em *API Keys*).
 
 ### 2. Painel Web (GitHub Pages)
 1. Edite o arquivo `index.html` deste repositório e substitua `COLE_SEU_BIN_ID_AQUI` pelo seu **BIN ID**.
